@@ -1,0 +1,29 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Prévia fechada</title>
+<style>*{box-sizing:border-box;margin:0}body{min-height:100dvh;display:grid;place-items:center;background:#070A14;color:#fff;font:400 19px/1.45 system-ui,sans-serif;padding:26px}main{max-width:420px;display:grid;gap:16px}h1{font-size:2rem;line-height:1.1}p{color:#C9D1EA}i{display:block;height:8px;background:#1A2240;border-radius:9px;overflow:hidden}i b{display:block;height:100%;width:8%;background:#2B55FF;transition:width .3s}</style></head>
+<body><main><h1>Abrindo a prévia</h1><i><b></b></i><p role="status">Um instante.</p></main>
+<script>
+const P=document.querySelector('p'),H=document.querySelector('h1'),B=document.querySelector('b'),N='produtos-',G='chave-produtos',base=new URL('.',location.href.split(/[?#]/)[0]).href;
+const TIPO={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',jpg:'image/jpeg',webp:'image/webp',json:'application/json',png:'image/png',woff2:'font/woff2',pdf:'application/pdf',mp4:'video/mp4'};
+const para=(t,m)=>{H.textContent=t;P.textContent=m;B.parentNode.hidden=true};
+async function abrir(){
+  const h=new URLSearchParams(location.hash.slice(1)),k=h.get('k');let alvo=h.get('p')||'a/index.html';history.replaceState(null,'',base);const sl=h.get('s');if(sl&&/^\d+$/.test(sl))sessionStorage.slide=sl;
+  if(!('serviceWorker'in navigator)||!window.caches)return para('Abra no navegador','Este leitor não consegue mostrar a prévia. Copie o link e abra no Safari ou no Chrome.');
+  const C=await caches.open(G);if(k)await C.put(base+'chave',new Response(Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+  const r=await C.match(base+'chave');if(!r)return para('Falta a chave','Abra pelo botão da apresentação. A chave vai junto no link.');
+  if(!/^[a-z]+\/[\w./~-]*$/i.test(alvo)||alvo.includes('..'))alvo='a/index.html';
+  const [cam,frag]=alvo.split('~'),g=cam.split('/')[0],V=await(await fetch('versao.json',{cache:'no-store'})).json();if(!V[g])return para('Página não encontrada','Volte pela apresentação.');
+  await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;const nome=N+g+'-'+V[g].v;
+  if(!(await caches.has(nome))){
+    const x=await fetch(`${g}-${V[g].v}.bin`);if(!x.ok)throw Error('baixar');const le=x.body.getReader(),ped=[];let n=0;for(;;){const{done,value}=await le.read();if(done)break;ped.push(value);n+=value.length;B.style.width=Math.min(94,8+n/V[g].t*86)+'%';P.textContent='Baixando '+(V[g].t/1e6).toFixed(1).replace('.',',')+' MB. Só na primeira vez.'}
+    const d=new Uint8Array(await new Blob(ped).arrayBuffer()),key=await crypto.subtle.importKey('raw',await r.arrayBuffer(),'AES-GCM',false,['decrypt']);let z;
+    try{z=await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(0,12)},key,d.slice(12))}catch{await C.delete(base+'chave');return para('Chave antiga','Este link não vale mais. Peça o novo.')}
+    const A=JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+    for(const n of await caches.keys())if(n.startsWith(N+g+'-'))await caches.delete(n);
+    const tmp=[];for(const[f,t]of Object.entries(A)){const tipo=TIPO[f.split('.').pop()]||'application/octet-stream';tmp.push([f,new Response(await(await fetch(`data:${tipo.split(';')[0]};base64,${t}`)).arrayBuffer(),{headers:{'content-type':tipo}})])}
+    const c=await caches.open(nome+'-p');for(const[f,q]of tmp)await c.put(base+'p/'+g+'/'+f,q);const fim=await caches.open(nome);for(const q of await c.keys())await fim.put(q,await c.match(q));await caches.delete(nome+'-p');
+  }
+  location.replace(base+'p/'+cam+(frag?'#'+frag:''));
+}
+addEventListener('hashchange',()=>location.reload());
+abrir().catch(e=>{console.error(e.message);para('Não abriu','Confira a internet e tente de novo. Se insistir, use o Safari ou o Chrome.')});
+</script></body></html>
